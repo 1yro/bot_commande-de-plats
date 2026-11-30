@@ -67,20 +67,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Les priorités des plats se règlent dans bot.py (PROFILS).
+          # Le nom "account" doit être identique à la clé utilisée dans PROFILS.
           - account: compte1
             user_secret: BOT_USER
             pass_secret: BOT_PASS
             mail_secret: MAIL_TO
-            plat: "Sandwich, Poulet, Thon"
-            dessert1: "Beignet, Donut, Banane"
-            dessert2: "Beignet, Donut"
           - account: compte2
             user_secret: BOT_USER_2
             pass_secret: BOT_PASS_2
             mail_secret: MAIL_TO_2
-            plat: "Poulet, Pate, Pâte"
-            dessert1: "Yaourt, Compote, Fruit"
-            dessert2: "Banane, Pomme"
     steps:
       - name: Vérifier la fenêtre horaire (Paris)
         id: gate
@@ -148,9 +144,7 @@ jobs:
         env:
           BOT_USER: ${{ secrets[matrix.user_secret] }}
           BOT_PASS: ${{ secrets[matrix.pass_secret] }}
-          PLAT_PREFERE: ${{ matrix.plat }}
-          DESSERT_1_PREFERE: ${{ matrix.dessert1 }}
-          DESSERT_2_PREFERE: ${{ matrix.dessert2 }}
+          COMPTE: ${{ matrix.account }}
         run: python bot.py
 
       - name: Marquer comme commandé
