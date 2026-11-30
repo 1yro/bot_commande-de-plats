@@ -9,12 +9,31 @@ PASS = os.environ.get("BOT_PASS")
 
 # Mots-clés par ordre de priorité (le premier mot-clé qui trouve un article gagne).
 # Les noms sur le site sont en majuscules sans accent ("PATE JAMBON EMMENTAL").
-# Les valeurs viennent des variables d'environnement (définies par compte dans
-# commande.yml) ; les valeurs après "or" ne servent que si la variable est vide
-# (lancement en local, par exemple).
-PLAT_PREFERE = os.environ.get("PLAT_PREFERE") or "Sandwich, Poulet, Thon"
-DESSERT_1_PREFERE = os.environ.get("DESSERT_1_PREFERE") or "Beignet, Donut, Banane"
-DESSERT_2_PREFERE = os.environ.get("DESSERT_2_PREFERE") or "Beignet, Donut"
+#
+# Le compte qui tourne est donné par commande.yml (variable COMPTE) ;
+# les priorités de chaque compte se règlent ici, dans PROFILS.
+COMPTE = os.environ.get("COMPTE", "compte1")
+
+PROFILS = {
+    "compte1": {
+        "plat": "Sandwich Poulet, Sandwich Thon, Pate",
+        "dessert1": "Beignet, Donut, Banane",
+        "dessert2": "Beignet, Donut, Banane",
+    },
+    "compte2": {
+        "plat": "Sandwich Thon, Sandwich Poulet, Pate",
+        "dessert1": "Beignet, Donut, Banane",
+        "dessert2": "Beignet, Donut, Banane",
+    },
+}
+
+if COMPTE not in PROFILS:
+    print(f"ERREUR : compte inconnu '{COMPTE}' (attendu : {', '.join(PROFILS)}).")
+    sys.exit(1)
+
+PLAT_PREFERE = PROFILS[COMPTE]["plat"]
+DESSERT_1_PREFERE = PROFILS[COMPTE]["dessert1"]
+DESSERT_2_PREFERE = PROFILS[COMPTE]["dessert2"]
 
 DELAI_CLIC = 5000  # 5 secondes entre chaque étape
 
@@ -169,6 +188,7 @@ def commander():
         print("ERREUR : BOT_USER / BOT_PASS non définis.")
         sys.exit(1)
 
+    print(f"Compte : {COMPTE}")
     print(f"Mots-clés plat : {PLAT_PREFERE}")
     print(f"Mots-clés dessert 1 : {DESSERT_1_PREFERE}")
     print(f"Mots-clés dessert 2 : {DESSERT_2_PREFERE}")
