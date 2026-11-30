@@ -9,9 +9,12 @@ PASS = os.environ.get("BOT_PASS")
 
 # Mots-clés par ordre de priorité (le premier mot-clé qui trouve un article gagne).
 # Les noms sur le site sont en majuscules sans accent ("PATE JAMBON EMMENTAL").
-PLAT_PREFERE = "Poulet, Pate, Pâte"
-DESSERT_1_PREFERE = "Banane, Pomme, gaufre, gauffre"
-DESSERT_2_PREFERE = "Beignet, Donut, Yaourt, compote, fruit"
+# Les valeurs viennent des variables d'environnement (définies par compte dans
+# commande.yml) ; les valeurs après "or" ne servent que si la variable est vide
+# (lancement en local, par exemple).
+PLAT_PREFERE = os.environ.get("PLAT_PREFERE") or "Sandwich, Poulet, Thon"
+DESSERT_1_PREFERE = os.environ.get("DESSERT_1_PREFERE") or "Beignet, Donut, Banane"
+DESSERT_2_PREFERE = os.environ.get("DESSERT_2_PREFERE") or "Beignet, Donut"
 
 DELAI_CLIC = 5000  # 5 secondes entre chaque étape
 
@@ -165,6 +168,10 @@ def commander():
     if not USER or not PASS:
         print("ERREUR : BOT_USER / BOT_PASS non définis.")
         sys.exit(1)
+
+    print(f"Mots-clés plat : {PLAT_PREFERE}")
+    print(f"Mots-clés dessert 1 : {DESSERT_1_PREFERE}")
+    print(f"Mots-clés dessert 2 : {DESSERT_2_PREFERE}")
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
