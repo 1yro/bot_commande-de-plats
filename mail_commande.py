@@ -6,7 +6,8 @@ et en pièces jointes les captures des plats et desserts disponibles au moment d
 Fichiers lus : solde.txt, choix.txt (écrits par bot.py) et 06/07/08_avant_*.png.
 Variables d'environnement : MAIL_USER, MAIL_PASS, MAIL_TO (facultatif),
 SEUIL_SOLDE, MAIL_A_CHAQUE_COMMANDE ("true" = un mail à chaque commande,
-"false" = seulement si le solde est bas).
+"false" = seulement si le solde est bas), COMPTE_LABEL (facultatif : nom du
+compte, ajouté en préfixe du sujet quand le dépôt gère plusieurs comptes).
 """
 import glob
 import os
@@ -19,6 +20,7 @@ USER = os.environ.get("MAIL_USER")
 PASS = os.environ.get("MAIL_PASS")
 DEST = os.environ.get("MAIL_TO") or USER
 A_CHAQUE_COMMANDE = os.environ.get("MAIL_A_CHAQUE_COMMANDE", "true").lower() == "true"
+LABEL = os.environ.get("COMPTE_LABEL", "").strip()
 
 
 def euros(valeur):
@@ -40,7 +42,8 @@ def main():
         solde = None
     bas = solde is not None and solde <= SEUIL
 
-    print(f"Solde après commande : {euros(solde) if solde is not None else 'inconnu'} "
+    print(f"[{LABEL or 'compte'}] Solde après commande : "
+          f"{euros(solde) if solde is not None else 'inconnu'} "
           f"(seuil d'alerte : {euros(SEUIL)})")
     if not bas and not A_CHAQUE_COMMANDE:
         print("Solde suffisant et mail à chaque commande désactivé : rien à envoyer.")
@@ -53,7 +56,10 @@ def main():
     choix = lire("choix.txt")
     captures = sorted(glob.glob("0[678]_avant_*.png"))
 
-    lignes = ["Ta commande d'aujourd'hui est passée.", ""]
+    intro = "Ta commande d'aujourd'hui est passée."
+    if LABEL:
+        intro = f"Ta commande d'aujourd'hui est passée (compte : {LABEL})."
+    lignes = [intro, ""]
     if choix:
         lignes += ["Ce qui a été choisi :", choix, ""]
     if solde is not None:
@@ -67,13 +73,17 @@ def main():
     else:
         lignes += ["", "(Aucune capture trouvée à joindre.)"]
 
-    msg = EmailMessage()
     if bas:
-        msg["Subject"] = f"Cantine : commande passée, il te reste {euros(solde)} (à recharger)"
+        sujet = f"Cantine : commande passée, il te reste {euros(solde)} (à recharger)"
     elif solde is not None:
-        msg["Subject"] = f"Cantine : commande passée (solde {euros(solde)})"
+        sujet = f"Cantine : commande passée (solde {euros(solde)})"
     else:
-        msg["Subject"] = "Cantine : commande passée"
+        sujet = "Cantine : commande passée"
+    if LABEL:
+        sujet = f"[{LABEL}] {sujet}"
+
+    msg = EmailMessage()
+    msg["Subject"] = sujet
     msg["From"] = USER
     msg["To"] = DEST
     msg.set_content("\n".join(lignes) + "\n")
