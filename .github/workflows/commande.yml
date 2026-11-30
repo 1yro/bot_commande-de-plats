@@ -20,6 +20,14 @@ on:
         description: "Tester seulement l'e-mail récapitulatif (ne commande rien)"
         type: boolean
         default: false
+      compte:
+        description: "Quel compte lancer (tests manuels ; un lancement automatique commande les deux)"
+        type: choice
+        options:
+          - tous
+          - compte1
+          - compte2
+        default: tous
 
 concurrency:
   group: commande-repas
@@ -48,9 +56,31 @@ jobs:
           done
           python mail_commande.py
 
+  # Un job par compte (matrice). fail-fast: false => si un compte échoue
+  # (plus de plats, mauvais mot de passe, solde insuffisant...), l'autre
+  # continue normalement. Chaque compte a son propre anti-doublon.
   order:
     if: ${{ !inputs.test_mail }}
+    name: Commande ${{ matrix.account }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - account: compte1
+            user_secret: BOT_USER
+            pass_secret: BOT_PASS
+            mail_secret: MAIL_TO
+            plat: "Sandwich, Poulet, Thon"
+            dessert1: "Beignet, Donut, Banane"
+            dessert2: "Beignet, Donut"
+          - account: compte2
+            user_secret: BOT_USER_2
+            pass_secret: BOT_PASS_2
+            mail_secret: MAIL_TO_2
+            plat: "Poulet, Pate, Pâte"
+            dessert1: "Yaourt, Compote, Fruit"
+            dessert2: "Banane, Pomme"
     steps:
       - name: Vérifier la fenêtre horaire (Paris)
         id: gate
@@ -69,14 +99,15 @@ jobs:
             echo "inwindow=false" >> "$GITHUB_OUTPUT"
           fi
 
-      # Anti-doublon : un cache existe si une commande a déjà réussi aujourd'hui
+      # Anti-doublon PAR COMPTE : un cache existe si ce compte a déjà
+      # commandé avec succès aujourd'hui
       - name: Vérifier si déjà commandé aujourd'hui
         id: done
         if: steps.gate.outputs.inwindow == 'true'
         uses: actions/cache/restore@v4
         with:
           path: ordered.flag
-          key: commande-${{ steps.gate.outputs.day }}
+          key: commande-${{ matrix.account }}-${{ steps.gate.outputs.day }}
 
       - name: Décider
         id: decide
@@ -84,11 +115,19 @@ jobs:
           FORCE: ${{ inputs.force }}
           INWINDOW: ${{ steps.gate.outputs.inwindow }}
           CACHE_HIT: ${{ steps.done.outputs.cache-hit }}
+          CHOIX: ${{ inputs.compte }}
+          ACCOUNT: ${{ matrix.account }}
         run: |
-          if [ "$INWINDOW" = "true" ] && { [ "$FORCE" = "true" ] || [ "$CACHE_HIT" != "true" ]; }; then
+          # Lancement automatique (pas d'input) ou "tous" : les deux comptes.
+          # Sinon (test manuel) : seulement le compte choisi.
+          MATCH=false
+          if [ -z "$CHOIX" ] || [ "$CHOIX" = "tous" ] || [ "$CHOIX" = "$ACCOUNT" ]; then
+            MATCH=true
+          fi
+          if [ "$INWINDOW" = "true" ] && [ "$MATCH" = "true" ] && { [ "$FORCE" = "true" ] || [ "$CACHE_HIT" != "true" ]; }; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Rien à faire (hors fenêtre ou déjà commandé aujourd'hui)."
+            echo "Rien à faire pour $ACCOUNT (hors fenêtre, déjà commandé, ou compte non ciblé)."
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -107,8 +146,11 @@ jobs:
       - name: Lancer la commande
         if: steps.decide.outputs.run == 'true'
         env:
-          BOT_USER: ${{ secrets.BOT_USER }}
-          BOT_PASS: ${{ secrets.BOT_PASS }}
+          BOT_USER: ${{ secrets[matrix.user_secret] }}
+          BOT_PASS: ${{ secrets[matrix.pass_secret] }}
+          PLAT_PREFERE: ${{ matrix.plat }}
+          DESSERT_1_PREFERE: ${{ matrix.dessert1 }}
+          DESSERT_2_PREFERE: ${{ matrix.dessert2 }}
         run: python bot.py
 
       - name: Marquer comme commandé
@@ -120,7 +162,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ordered.flag
-          key: commande-${{ steps.gate.outputs.day }}
+          key: commande-${{ matrix.account }}-${{ steps.gate.outputs.day }}
 
       # E-mail récapitulatif (choix, solde, captures des plats disponibles).
       # Ne fait jamais échouer la run : la commande est déjà passée et le
@@ -132,7 +174,8 @@ jobs:
         env:
           MAIL_USER: ${{ secrets.MAIL_USER }}
           MAIL_PASS: ${{ secrets.MAIL_PASS }}
-          MAIL_TO: ${{ secrets.MAIL_TO }}
+          MAIL_TO: ${{ secrets[matrix.mail_secret] }}
+          COMPTE_LABEL: ${{ matrix.account }}
           SEUIL_SOLDE: "1.00"
           MAIL_A_CHAQUE_COMMANDE: "true"
         run: python mail_commande.py
@@ -141,7 +184,8 @@ jobs:
         if: always() && steps.decide.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: captures-commande
+          # Nom unique par compte, sinon conflit entre les deux jobs
+          name: captures-commande-${{ matrix.account }}
           path: |
             *.png
             *.html
