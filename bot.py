@@ -17,13 +17,13 @@ COMPTE = os.environ.get("COMPTE", "compte1")
 PROFILS = {
     "compte1": {
         "plat": "Sandwich Poulet, Sandwich Thon, Pate",
-        "dessert1": "Beignet, Donut, Banane",
-        "dessert2": "Beignet, Donut, Banane",
+        "dessert1": "Banane, Donut, Beignet",
+        "dessert2": "Banane, Donut, Beignet",
     },
     "compte2": {
-        "plat": "Sandwich Thon, Sandwich Poulet, Pate",
-        "dessert1": "Beignet, Donut, Banane",
-        "dessert2": "Beignet, Donut, Banane",
+        "plat": "Sandwich Poulet, Sandwich Thon, Pate",
+        "dessert1": "Banane, Donut, Beignet",
+        "dessert2": "Banane, Donut, Beignet",
     },
 }
 
