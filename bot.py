@@ -18,7 +18,7 @@ COMPTE = os.environ.get("COMPTE", "compte1")
 # Tout article dont la carte (titre + description) contient un de ces mots est
 # ignoré, même s'il correspond à un mot-clé prioritaire ou s'il est le 1er choix
 # dispo. Ex. "Curry" écarte "SANDWICH POULET CURRY" mais garde "SANDWICH POULET MAYO".
-BLACKLIST_TEXTE = "Curry, Rosette, burrito, Tomate"
+BLACKLIST_TEXTE = "Curry, Rosette, burrito"
 
 PROFILS = {
     "compte1": {
@@ -27,9 +27,9 @@ PROFILS = {
         "dessert2": "Donut, Banane, Beignet",
     },
     "compte2": {
-        "plat": "Sandwich Poulet, Sandwich Thon, Pate",
-        "dessert1": "Donut, Banane, Beignet",
-        "dessert2": "Banane, Donut, Beignet",
+        "plat": "Sandwich Thon, Sandwich Poulet, Pate",
+        "dessert1": "Beignet, Banane, Donut",
+        "dessert2": "Donut, Beignet, Banane",
     },
 }
 
