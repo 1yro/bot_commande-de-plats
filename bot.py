@@ -14,11 +14,17 @@ PASS = os.environ.get("BOT_PASS")
 # les priorités de chaque compte se règlent ici, dans PROFILS.
 COMPTE = os.environ.get("COMPTE", "compte1")
 
+# Blacklist commune aux deux comptes : mots interdits, séparés par des virgules.
+# Tout article dont la carte (titre + description) contient un de ces mots est
+# ignoré, même s'il correspond à un mot-clé prioritaire ou s'il est le 1er choix
+# dispo. Ex. "Curry" écarte "SANDWICH POULET CURRY" mais garde "SANDWICH POULET MAYO".
+BLACKLIST_TEXTE = "Curry, Rosette, burrito, Tomate"
+
 PROFILS = {
     "compte1": {
         "plat": "Sandwich Poulet, Sandwich Thon, Pate",
         "dessert1": "Beignet, Donut, Banane",
-        "dessert2": "Beignet, Donut, Banane",
+        "dessert2": "Donut, Banane, Beignet",
     },
     "compte2": {
         "plat": "Sandwich Poulet, Sandwich Thon, Pate",
@@ -34,6 +40,7 @@ if COMPTE not in PROFILS:
 PLAT_PREFERE = PROFILS[COMPTE]["plat"]
 DESSERT_1_PREFERE = PROFILS[COMPTE]["dessert1"]
 DESSERT_2_PREFERE = PROFILS[COMPTE]["dessert2"]
+BLACKLIST = [m.strip() for m in BLACKLIST_TEXTE.split(",") if m.strip()]
 
 DELAI_CLIC = 5000  # 5 secondes entre chaque étape
 
@@ -67,18 +74,32 @@ def boutons_choisir(zone):
     return zone.get_by_text("Choisir", exact=True)
 
 
-def titre_carte(bouton):
-    """Retourne le titre (1re ligne de texte) de la carte qui contient ce bouton."""
+def texte_carte(bouton):
+    """Retourne tout le texte (titre + description) de la carte qui contient ce bouton."""
     try:
         carte = bouton.locator(
             "xpath=ancestor::*[count(.//*[normalize-space(text())='Choisir'])=1]"
         ).first
-        for ligne in (carte.text_content(timeout=3000) or "").splitlines():
-            ligne = ligne.strip()
-            if ligne and ligne != "Choisir":
-                return ligne
+        return carte.text_content(timeout=3000) or ""
     except Exception:
-        pass
+        return ""
+
+
+def titre_carte(bouton):
+    """Retourne le titre (1re ligne de texte) de la carte qui contient ce bouton."""
+    for ligne in texte_carte(bouton).splitlines():
+        ligne = ligne.strip()
+        if ligne and ligne != "Choisir":
+            return ligne
+    return None
+
+
+def mot_interdit(bouton):
+    """Retourne le mot de la blacklist présent sur la carte de ce bouton, sinon None."""
+    texte = texte_carte(bouton).lower()
+    for mot in BLACKLIST:
+        if mot.lower() in texte:
+            return mot
     return None
 
 
@@ -125,6 +146,14 @@ def gerer_apres_clic_plat(page, titre, photo):
         print("-> Plat sans image : commande directe, pas de modale.")
 
 
+def motif_mot_cle(mot):
+    """Regex qui exige TOUS les mots du mot-clé, dans n'importe quel ordre.
+    "Sandwich Thon" reconnaît donc "SANDWICH THON", "SANDWICH AU THON"
+    et "THON MAYO SANDWICH". La casse est ignorée."""
+    morceaux = mot.split()
+    return re.compile("".join(f"(?=.*{re.escape(m)})" for m in morceaux), re.I)
+
+
 def choisir_etape(page, texte_preferences, nom_etape, photo, modale=False):
     """Clique sur le bouton 'Choisir' de la carte correspondant à un mot-clé,
     ou sur le 1er 'Choisir' dispo. Si modale=True, gère la modale éventuelle."""
@@ -137,7 +166,7 @@ def choisir_etape(page, texte_preferences, nom_etape, photo, modale=False):
     bouton = None
 
     for mot in mots_cles:
-        titres = page.get_by_text(re.compile(re.escape(mot), re.I)).filter(visible=True)
+        titres = page.get_by_text(motif_mot_cle(mot)).filter(visible=True)
         for i in range(min(titres.count(), 10)):
             # Plus proche conteneur du titre qui contient un bouton "Choisir"
             carte = titres.nth(i).locator(
@@ -146,6 +175,10 @@ def choisir_etape(page, texte_preferences, nom_etape, photo, modale=False):
             candidats = boutons_choisir(carte)
             # Une vraie carte n'a qu'un seul bouton (sinon on est sur un conteneur trop large)
             if candidats.count() == 1:
+                interdit = mot_interdit(candidats.first)
+                if interdit:
+                    print(f"-> Ignoré (blacklist '{interdit}') : {titre_carte(candidats.first)}")
+                    continue
                 print(f"-> {nom_etape} trouvé avec le mot-clé : {mot}")
                 bouton = candidats.first
                 break
@@ -153,8 +186,19 @@ def choisir_etape(page, texte_preferences, nom_etape, photo, modale=False):
             break
 
     if bouton is None:
-        print(f"-> Aucun favori trouvé pour {nom_etape}, sélection du 1er choix dispo.")
-        bouton = boutons_choisir(page).filter(visible=True).first
+        print(f"-> Aucun favori trouvé pour {nom_etape}, sélection du 1er choix dispo hors blacklist.")
+        tous = boutons_choisir(page).filter(visible=True)
+        for i in range(tous.count()):
+            interdit = mot_interdit(tous.nth(i))
+            if interdit:
+                print(f"-> Ignoré (blacklist '{interdit}') : {titre_carte(tous.nth(i))}")
+                continue
+            bouton = tous.nth(i)
+            break
+
+    if bouton is None:
+        page.screenshot(path=f"{photo}_tout_blackliste_{nettoyer(nom_etape)}.png", full_page=True)
+        raise Exception(f"Tous les articles disponibles pour {nom_etape} sont dans la blacklist.")
 
     # Le titre doit être lu AVANT le clic (la page change ensuite)
     titre = titre_carte(bouton)

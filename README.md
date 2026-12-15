@@ -48,32 +48,26 @@ Pour le mot de passe d'application Gmail : https://myaccount.google.com/apppassw
 
 ### 3. Choisir les plats de chaque compte
 
-Les mots-clés se règlent **par compte, dans `.github/workflows/commande.yml`**, dans le bloc `matrix` du job `order` :
+Les mots-clés se règlent **par compte, dans `bot.py`**, dans le dictionnaire `PROFILS` (la clé doit être identique au nom `account` de la matrice du workflow) :
 
-```yaml
-matrix:
-  include:
-    - account: compte1
-      user_secret: BOT_USER
-      pass_secret: BOT_PASS
-      mail_secret: MAIL_TO
-      plat: "Sandwich, Poulet, Thon"
-      dessert1: "Beignet, Donut, Banane"
-      dessert2: "Beignet, Donut"
-    - account: compte2
-      user_secret: BOT_USER_2
-      pass_secret: BOT_PASS_2
-      mail_secret: MAIL_TO_2
-      plat: "Poulet, Pate, Pâte"
-      dessert1: "Yaourt, Compote, Fruit"
-      dessert2: "Banane, Pomme"
+```python
+PROFILS = {
+    "compte1": {
+        "plat": "Sandwich Poulet, Sandwich Thon, Pate",
+        "dessert1": "Beignet, Donut, Banane",
+        "dessert2": "Beignet, Donut, Banane",
+    },
+    ...
+}
+
+BLACKLIST_TEXTE = "Curry, Rosette"   # commune aux deux comptes
 ```
 
-`bot.py` lit ces valeurs dans les variables d'environnement `PLAT_PREFERE`, `DESSERT_1_PREFERE` et `DESSERT_2_PREFERE`. Les valeurs écrites en haut de `bot.py` ne servent que par défaut (lancement en local).
-
 - Les mots-clés sont séparés par des virgules, **par ordre de priorité** : le premier qui correspond à un article disponible gagne.
+- Un mot-clé de plusieurs mots correspond dès que **tous ses mots** sont dans le nom, dans n'importe quel ordre : `Sandwich Thon` reconnaît `SANDWICH THON`, `SANDWICH AU THON` et `SANDWICH THON MAYO`.
 - La casse est ignorée, mais **pas les accents**. Sur le site, les noms sont en majuscules sans accent (`PATE JAMBON EMMENTAL`), donc mets `Pate` **et** `Pâte`.
-- Si aucun mot-clé ne correspond, le bot prend **le premier article disponible**, quel qu'il soit.
+- `BLACKLIST_TEXTE` : mots interdits, séparés par des virgules, **communs aux deux comptes**. Tout article dont la carte (titre + description) contient un de ces mots est ignoré, pour le plat comme pour les desserts. Avec `"Curry"`, `SANDWICH POULET CURRY` est écarté mais `SANDWICH POULET MAYO` reste choisi.
+- Si aucun mot-clé ne correspond, le bot prend **le premier article disponible hors blacklist**. Si tout est blacklisté, la commande échoue (avec capture) plutôt que de prendre un article interdit.
 - Un plat sans image se commande directement au clic, sans fenêtre de confirmation. Le bot gère les deux cas.
 
 Astuce : le mail récapitulatif joint des captures de tous les plats et desserts disponibles, pratique pour affiner ta liste.
