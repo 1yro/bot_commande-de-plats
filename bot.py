@@ -24,10 +24,10 @@ PROFILS = {
     "compte1": {
         "plat": "Sandwich Poulet, Sandwich Thon, Pate",
         "dessert1": "Beignet, Donut, Banane",
-        "dessert2": "Donut, Banane, Beignet",
+        "dessert2": "Gauffre, Donut, Banane",
     },
     "compte2": {
-        "plat": "Sandwich Thon, Sandwich Poulet, Pate",
+        "plat": "Sandwich Poulet, Sandwich Thon, Pate",
         "dessert1": "Beignet, Banane, Donut",
         "dessert2": "Donut, Beignet, Banane",
     },
